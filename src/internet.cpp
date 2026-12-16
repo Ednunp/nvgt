@@ -25,6 +25,7 @@
 #include <Poco/URIStreamOpener.h>
 #include <Poco/UUIDGenerator.h>
 #include <Poco/Net/AcceptCertificateHandler.h>
+#include <Poco/Net/RejectCertificateHandler.h>
 #include <Poco/Net/Context.h>
 #include <Poco/Net/DNS.h>
 #include <Poco/Net/FTPClientSession.h>
@@ -839,7 +840,14 @@ void RegisterInternet(asIScriptEngine* engine) {
 	#ifdef _WIN32
 		client_context->disableProtocols(Context::PROTO_TLSV1_3); // Poco 1.15.4's NetSSL_Win completes TLS 1.3 handshakes but then reads nothing from some servers such as letsencrypt.org and mastodon.social (pocoproject/poco#5452). Its main branch has the fixes, so turn TLS 1.3 back on once a Poco release includes them.
 	#endif
-	SSLManager::instance().initializeClient(NULL, new AcceptCertificateHandler(false), client_context);
+	// Altered from the original NVGT source (zlib licence, condition 2): on Windows a server certificate that
+	// Windows can't verify is now rejected instead of accepted, so HTTPS requests can't be intercepted.
+	// See samtupy/nvgt issue #487. Other platforms are unchanged: they would need their CA certificates loaded first.
+	#ifdef _WIN32
+		SSLManager::instance().initializeClient(NULL, new RejectCertificateHandler(false), client_context);
+	#else
+		SSLManager::instance().initializeClient(NULL, new AcceptCertificateHandler(false), client_context);
+	#endif
 	FTPStreamFactory::registerFactory();
 	HTTPStreamFactory::registerFactory();
 	HTTPSStreamFactory::registerFactory();

@@ -36,6 +36,7 @@ jobs:
 
   mac_build:
     runs-on: macos-26
+    if: false # SpaceBlaster's copy only needs the Windows engine
     needs: generate_config
     steps:
     - uses: actions/checkout@v5
@@ -120,6 +121,7 @@ jobs:
 
   linux_build:
     runs-on: ubuntu-22.04
+    if: false # SpaceBlaster's copy only needs the Windows engine
     needs: generate_config
     steps:
     - uses: actions/checkout@v5
@@ -186,6 +188,7 @@ jobs:
 
   android_build:
     runs-on: macos-26
+    if: false # SpaceBlaster's copy only needs the Windows engine
     needs: generate_config
     steps:
     - uses: actions/checkout@v5
