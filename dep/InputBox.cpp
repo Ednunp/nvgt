@@ -39,6 +39,8 @@ bool infobox = false;
 // sending what's typed.
 bool passwordbox = false;
 HWND m_hWndShow = NULL;
+// Where the focus was as the box last lost it, to put back when it comes to the front again (SpaceBlaster's copy).
+HWND m_hWndLastFocus = NULL;
 #define PASSWORD_CHAR L'*'
 static HBRUSH hbrBkgnd = NULL;
 
@@ -143,6 +145,18 @@ LRESULT CALLBACK InputBoxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM 
 			SetFontToControl(m_hWndCancel);
 			SetFocus(m_hWndEdit);
 			break;
+		// SpaceBlaster's copy: coming back to the box from another program puts the focus back where it was - the field,
+		// to begin with - as a real dialog does. DefWindowProc gave it to the box's own window instead, so typing and
+		// Control V went nowhere until Tab was pressed.
+		case WM_ACTIVATE:
+			if (LOWORD(wParam) == WA_INACTIVE) {
+				HWND f = GetFocus();
+				if (f && IsChild(hWnd, f)) m_hWndLastFocus = f;
+			} else if (!HIWORD(wParam)) {
+				HWND to = m_hWndLastFocus && IsWindow(m_hWndLastFocus) && IsChild(hWnd, m_hWndLastFocus) ? m_hWndLastFocus : m_hWndEdit;
+				if (to) SetFocus(to);
+			}
+			return 0;
 		case WM_DESTROY:
 			if (hbrBkgnd) {
 				DeleteObject(hbrBkgnd);
@@ -185,6 +199,7 @@ void InputBoxReset() {
 	m_hWndCancel = NULL;
 	m_hWndPrompt = NULL;
 	m_hWndShow = NULL;
+	m_hWndLastFocus = NULL;
 	hbrBkgnd = NULL;
 }
 HWND InputBoxCreateWindow(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szText, HWND hWnd) {
