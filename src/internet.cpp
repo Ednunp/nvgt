@@ -843,6 +843,8 @@ void RegisterInternet(asIScriptEngine* engine) {
 	// Altered from the original NVGT source (zlib licence, condition 2): on Windows a server certificate that
 	// Windows can't verify is now rejected instead of accepted, so HTTPS requests can't be intercepted.
 	// See samtupy/nvgt issue #487. Other platforms are unchanged: they would need their CA certificates loaded first.
+	// Poco is built with a patch of ours as well (vcpkg/ports/poco): a certificate's wildcard covers one label only, so
+	// *.example.com no longer passes for a.b.example.com.
 	#ifdef _WIN32
 		SSLManager::instance().initializeClient(NULL, new RejectCertificateHandler(false), client_context);
 	#else

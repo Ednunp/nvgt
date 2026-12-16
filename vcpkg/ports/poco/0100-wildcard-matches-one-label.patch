@@ -1,0 +1,30 @@
+diff --git a/NetSSL_Win/src/X509Certificate.cpp b/NetSSL_Win/src/X509Certificate.cpp
+index 86a7ca3..f0eba99 100644
+--- a/NetSSL_Win/src/X509Certificate.cpp
++++ b/NetSSL_Win/src/X509Certificate.cpp
+@@ -557,17 +557,14 @@ bool X509Certificate::containsWildcards(const std::string& commonName)
+ 
+ bool X509Certificate::matchWildcard(const std::string& wildcard, const std::string& hostName)
+ {
+-	// fix wildcards
+-	std::string wildcardExpr("^");
+-	wildcardExpr += Poco::replace(wildcard, ".", "\\.");
+-	Poco::replaceInPlace(wildcardExpr, "*", ".*");
+-	Poco::replaceInPlace(wildcardExpr, "..*", ".*");
+-	Poco::replaceInPlace(wildcardExpr, "?", ".?");
+-	Poco::replaceInPlace(wildcardExpr, "..?", ".?");
+-	wildcardExpr += "$";
+-
+-	Poco::RegularExpression expr(wildcardExpr, Poco::RegularExpression::RE_CASELESS);
+-	return expr.match(hostName);
++	// Altered from Poco 1.15.4 for NVGT (SpaceBlaster's copy): a wildcard stands for exactly one whole label at the left
++	// of the name, as RFC 6125 section 6.4.3 sets out, so "*.example.com" matches "www.example.com" but not
++	// "a.b.example.com" or "example.com". Before, "*" became the regular expression ".*", which matched across dots too.
++	if (wildcard.size() < 3 || wildcard.compare(0, 2, "*.") != 0) return false;
++	if (wildcard.find_first_of("*?", 1) != std::string::npos) return false;
++	std::string::size_type dot = hostName.find('.');
++	if (dot == std::string::npos || dot == 0) return false;
++	return Poco::icompare(hostName.substr(dot), wildcard.substr(1)) == 0;
+ }
+ 
+ 
