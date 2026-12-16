@@ -34,6 +34,12 @@ HWND m_hWndOK = NULL;
 HWND m_hWndCancel = NULL;
 HWND m_hWndPrompt = NULL;
 bool infobox = false;
+// Altered for SpaceBlaster's copy (Ednunp/nvgt): a password box. What's typed shows as stars, and a Show password
+// toggle button sits between the field and OK, so Tab reaches it before OK. Enter on it toggles it rather than
+// sending what's typed.
+bool passwordbox = false;
+HWND m_hWndShow = NULL;
+#define PASSWORD_CHAR L'*'
 static HBRUSH hbrBkgnd = NULL;
 
 // Get the type of control (used in clipboard preservation and alignment helpers)
@@ -100,13 +106,23 @@ LRESULT CALLBACK InputBoxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM 
 			// setting font
 			SetFontToControl(m_hWndPrompt);
 			// The TextEdit Control - For the text to be input
-			m_hWndEdit = CreateWindowEx(WS_EX_STATICEDGE, L"edit", _T(""), WS_VISIBLE | WS_CHILD | WS_TABSTOP | (infobox ? WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE : ES_AUTOHSCROLL), 5, TOP_EDGE + BUTTON_HEIGHT * 2 + 30, INPUTBOX_WIDTH - 30, TEXTEDIT_HEIGHT, hWnd, NULL, m_hInst, NULL);
+			m_hWndEdit = CreateWindowEx(WS_EX_STATICEDGE, L"edit", _T(""), WS_VISIBLE | WS_CHILD | WS_TABSTOP | (infobox ? WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE : ES_AUTOHSCROLL) | (passwordbox ? ES_PASSWORD : 0), 5, TOP_EDGE + BUTTON_HEIGHT * 2 + 30, INPUTBOX_WIDTH - 30, TEXTEDIT_HEIGHT, hWnd, NULL, m_hInst, NULL);
 			if (m_hWndEdit == NULL) {
 				REPORTERROR;
 				return NULL;
 			}
 			SetFontToControl(m_hWndEdit);
 			SendMessage(m_hWndEdit, EM_SETLIMITTEXT, 0, 0);
+			// The Show password button, made after the field and before OK so that Tab reaches it between them.
+			if (passwordbox) {
+				SendMessage(m_hWndEdit, EM_SETPASSWORDCHAR, PASSWORD_CHAR, 0);
+				m_hWndShow = CreateWindowEx(WS_EX_STATICEDGE, PUSH_BUTTON, _T("Show password"), WS_VISIBLE | WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX | BS_PUSHLIKE, 5, TOP_EDGE + BUTTON_HEIGHT * 2 + 30 + TEXTEDIT_HEIGHT + 10, BUTTON_WIDTH + 60, BUTTON_HEIGHT, hWnd, NULL, m_hInst, NULL);
+				if (m_hWndShow == NULL) {
+					REPORTERROR;
+					return NULL;
+				}
+				SetFontToControl(m_hWndShow);
+			}
 			// The Confirm button
 			if (!infobox) {
 				m_hWndOK = CreateWindowEx(WS_EX_STATICEDGE, PUSH_BUTTON, _T("OK"), WS_VISIBLE | WS_CHILD | WS_TABSTOP, INPUTBOX_WIDTH - BUTTON_WIDTH - 30, TOP_EDGE, BUTTON_WIDTH, BUTTON_HEIGHT, hWnd, NULL, m_hInst, NULL);
@@ -146,6 +162,11 @@ LRESULT CALLBACK InputBoxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM 
 						PostMessage(m_hWndInputBox, WM_KEYDOWN, VK_RETURN, 0);
 					if ((HWND)lParam == m_hWndCancel)
 						PostMessage(m_hWndInputBox, WM_KEYDOWN, VK_ESCAPE, 0);
+					if (m_hWndShow && (HWND)lParam == m_hWndShow) {
+						bool shown = SendMessage(m_hWndShow, BM_GETCHECK, 0, 0) == BST_CHECKED;
+						SendMessage(m_hWndEdit, EM_SETPASSWORDCHAR, shown ? 0 : PASSWORD_CHAR, 0);
+						InvalidateRect(m_hWndEdit, NULL, TRUE);
+					}
 					break;
 			}
 			break;
@@ -163,6 +184,7 @@ void InputBoxReset() {
 	m_hWndOK = NULL;
 	m_hWndCancel = NULL;
 	m_hWndPrompt = NULL;
+	m_hWndShow = NULL;
 	hbrBkgnd = NULL;
 }
 HWND InputBoxCreateWindow(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szText, HWND hWnd) {
@@ -191,7 +213,7 @@ HWND InputBoxCreateWindow(const std::wstring& szCaption, const std::wstring& szP
 	}
 	m_hWndParent = hWnd;
 	/*WS_EX_TOOLWINDOW*/
-	m_hWndInputBox = CreateWindowEx(WS_EX_DLGMODALFRAME, CLASSNAME, szCaption.c_str(), WS_OVERLAPPEDWINDOW | WS_CAPTION, (r.right - INPUTBOX_WIDTH) / 2, (r.bottom - INPUTBOX_HEIGHT) / 2, INPUTBOX_WIDTH, INPUTBOX_HEIGHT, m_hWndParent, NULL, NULL, NULL);
+	m_hWndInputBox = CreateWindowEx(WS_EX_DLGMODALFRAME, CLASSNAME, szCaption.c_str(), WS_OVERLAPPEDWINDOW | WS_CAPTION, (r.right - INPUTBOX_WIDTH) / 2, (r.bottom - INPUTBOX_HEIGHT) / 2, INPUTBOX_WIDTH, INPUTBOX_HEIGHT + (passwordbox ? BUTTON_HEIGHT + 20 : 0), m_hWndParent, NULL, NULL, NULL);
 	if (m_hWndInputBox == NULL) {
 		REPORTERROR;
 		return NULL;
@@ -225,6 +247,10 @@ std::wstring InputBoxMessageLoop() {
 		if (!IsWindow(m_hWndInputBox)) break;
 		if (!GetMessage(&msg, NULL, 0, 0)) break;
 		if (msg.message == WM_KEYDOWN) {
+			if (msg.wParam == VK_RETURN && m_hWndShow && GetFocus() == m_hWndShow) {
+				SendMessage(m_hWndShow, BM_CLICK, 0, 0);
+				continue;
+			}
 			if (msg.wParam == VK_TAB) {
 				HWND hWndFocused = GetFocus();
 				BOOL prev = GetAsyncKeyState(VK_SHIFT);
@@ -267,8 +293,9 @@ void ReportError(const char *CallingFunction) {
 }
 
 
-std::wstring InputBox(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szDefaultText, HWND hWnd) {
+std::wstring InputBox(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szDefaultText, HWND hWnd, bool password) {
 	infobox = false;
+	passwordbox = password;
 	if (!InputBoxCreateWindow(szCaption, szPrompt, szDefaultText, hWnd))
 		return _T("");
 	std::wstring result = InputBoxMessageLoop();
@@ -276,6 +303,7 @@ std::wstring InputBox(const std::wstring& szCaption, const std::wstring& szPromp
 }
 BOOL InfoBox(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szText, HWND hWnd) {
 	infobox = true;
+	passwordbox = false;
 	if (!InputBoxCreateWindow(szCaption, szPrompt, szText, hWnd))
 		return FALSE;
 	InputBoxMessageLoop();

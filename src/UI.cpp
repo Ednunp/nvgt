@@ -202,13 +202,15 @@ void next_keyboard_layout() {
 	ActivateKeyboardLayout((HKL)HKL_NEXT, 0);
 	#endif
 }
-std::string input_box(const std::string& title, const std::string& text, const std::string& default_value) {
+// Altered for SpaceBlaster's copy (Ednunp/nvgt): flags is read, for INPUT_BOX_PASSWORD (a password box, dep/InputBox.cpp).
+#define INPUT_BOX_PASSWORD 0x10000
+std::string input_box(const std::string& title, const std::string& text, const std::string& default_value, uint64_t flags) {
 	#ifdef _WIN32
 	std::wstring titleU, textU, defaultU;
 	Poco::UnicodeConverter::convert(title, titleU);
 	Poco::UnicodeConverter::convert(text, textU);
 	Poco::UnicodeConverter::convert(default_value, defaultU);
-	std::wstring r = InputBox(titleU, textU, defaultU);
+	std::wstring r = InputBox(titleU, textU, defaultU, NULL, (flags & INPUT_BOX_PASSWORD) != 0);
 	if (r == L"\xff") {
 		g_LastError = -12;
 		return "";
@@ -218,7 +220,7 @@ std::string input_box(const std::string& title, const std::string& text, const s
 	if (g_window) g_window->raise();
 	return resultA;
 	#elif defined(__APPLE__)
-	std::string r = apple_input_box(title, text, default_value, false, false);
+	std::string r = apple_input_box(title, text, default_value, (flags & INPUT_BOX_PASSWORD) != 0, false);
 	if (g_window) g_window->raise();
 	if (r == "\xff") {
 		g_LastError = -12;
@@ -701,6 +703,7 @@ void RegisterUI(asIScriptEngine* engine) {
 	engine->RegisterEnumValue(_O("message_box_flags"), _O("MESSAGE_BOX_INFORMATION"), SDL_MESSAGEBOX_INFORMATION);
 	engine->RegisterEnumValue(_O("message_box_flags"), _O("MESSAGE_BOX_BUTTONS_LEFT_TO_RIGHT"), SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT);
 	engine->RegisterEnumValue(_O("message_box_flags"), _O("MESSAGE_BOX_BUTTONS_RIGHT_TO_LEFT"), SDL_MESSAGEBOX_BUTTONS_RIGHT_TO_LEFT);
+	engine->RegisterEnumValue(_O("message_box_flags"), _O("INPUT_BOX_PASSWORD"), INPUT_BOX_PASSWORD);
 	engine->RegisterEnum("sdl_hint_priority");
 	engine->RegisterEnumValue("sdl_hint_priority", "SDL_HINT_DEFAULT", SDL_HINT_DEFAULT);
 	engine->RegisterEnumValue("sdl_hint_priority", "SDL_HINT_NORMAL", SDL_HINT_NORMAL);
