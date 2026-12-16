@@ -17,7 +17,9 @@
 #include "jolt.h"
 #include "sound_service.h"
 
-#define SOUNDSYSTEM_FRAMESIZE 512 // Steam Audio processes and partitions its convolution in blocks of this many frames, so larger blocks make reflections much cheaper. We can make this be configureable if enough people want it.
+// Altered from the original NVGT source (zlib licence, condition 2): back to 256 frames, as in the July 2026 engine, for
+// SpaceBlaster, which uses Steam Audio's HRTF but not its reflections; 512 doubled the time before a sound starts.
+#define SOUNDSYSTEM_FRAMESIZE 256
 
 class CScriptArray;
 class CScriptHandle;
