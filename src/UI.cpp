@@ -235,8 +235,9 @@ std::string input_box(const std::string& title, const std::string& text, const s
 	return "";
 	#endif
 }
-// SpaceBlaster's copy (Ednunp/nvgt): the info box with a button of the game's own at the top, where the focus starts. 2 when
-// that button shut it, 1 when it was shut any other way, 0 when it couldn't be made. Elsewhere than Windows, the plain box.
+// SpaceBlaster's copy (Ednunp/nvgt): the info box with a button of the game's own under the text, between the text and Close
+// as Tab goes, the focus starting on the text. 2 when that button shut it, 1 when it was shut any other way, 0 when it
+// couldn't be made. Elsewhere than Windows, the plain box.
 int info_box_choice(const std::string& title, const std::string& text, const std::string& value, const std::string& button) {
 	#ifdef _WIN32
 	std::wstring titleU, textU, valueU, buttonU;
