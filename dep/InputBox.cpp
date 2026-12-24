@@ -34,6 +34,9 @@ HWND m_hWndOK = NULL;
 HWND m_hWndCancel = NULL;
 HWND m_hWndPrompt = NULL;
 bool infobox = false;
+// Altered for SpaceBlaster's copy (Ednunp/nvgt): a box of many lines. Enter in the field starts a new line rather than sending
+// what's typed, Tab goes on to OK, and Enter on OK sends it. Enter on Cancel cancels.
+bool manylinesbox = false;
 // Altered for SpaceBlaster's copy (Ednunp/nvgt): a password box. What's typed shows as stars, and a Show password
 // toggle button sits between the field and OK, so Tab reaches it before OK. Enter on it toggles it rather than
 // sending what's typed.
@@ -108,7 +111,7 @@ LRESULT CALLBACK InputBoxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM 
 			// setting font
 			SetFontToControl(m_hWndPrompt);
 			// The TextEdit Control - For the text to be input
-			m_hWndEdit = CreateWindowEx(WS_EX_STATICEDGE, L"edit", _T(""), WS_VISIBLE | WS_CHILD | WS_TABSTOP | (infobox ? WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE : ES_AUTOHSCROLL) | (passwordbox ? ES_PASSWORD : 0), 5, TOP_EDGE + BUTTON_HEIGHT * 2 + 30, INPUTBOX_WIDTH - 30, TEXTEDIT_HEIGHT, hWnd, NULL, m_hInst, NULL);
+			m_hWndEdit = CreateWindowEx(WS_EX_STATICEDGE, L"edit", _T(""), WS_VISIBLE | WS_CHILD | WS_TABSTOP | (infobox ? WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE : manylinesbox ? WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE | ES_AUTOVSCROLL : ES_AUTOHSCROLL) | (passwordbox ? ES_PASSWORD : 0), 5, TOP_EDGE + BUTTON_HEIGHT * 2 + 30, INPUTBOX_WIDTH - 30, TEXTEDIT_HEIGHT, hWnd, NULL, m_hInst, NULL);
 			if (m_hWndEdit == NULL) {
 				REPORTERROR;
 				return NULL;
@@ -270,6 +273,17 @@ std::wstring InputBoxMessageLoop() {
 				HWND hWndFocused = GetFocus();
 				BOOL prev = GetAsyncKeyState(VK_SHIFT);
 				SetFocus(GetNextDlgTabItem(m_hWndInputBox, hWndFocused, prev));
+				// A field of many lines would take the Tab as a character as well.
+				if (manylinesbox) continue;
+			}
+			if (manylinesbox && msg.wParam == VK_RETURN && GetFocus() == m_hWndEdit) {
+				SendMessage(m_hWndEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r\n");
+				continue;
+			}
+			if (manylinesbox && msg.wParam == VK_RETURN && GetFocus() == m_hWndCancel) {
+				DestroyWindow(m_hWndInputBox);
+				result = _T("\xff");
+				continue;
 			}
 			if (msg.wParam == VK_ESCAPE) {
 				DestroyWindow(m_hWndInputBox);
@@ -308,9 +322,10 @@ void ReportError(const char *CallingFunction) {
 }
 
 
-std::wstring InputBox(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szDefaultText, HWND hWnd, bool password) {
+std::wstring InputBox(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szDefaultText, HWND hWnd, bool password, bool many_lines) {
 	infobox = false;
 	passwordbox = password;
+	manylinesbox = many_lines && !password;
 	if (!InputBoxCreateWindow(szCaption, szPrompt, szDefaultText, hWnd))
 		return _T("");
 	std::wstring result = InputBoxMessageLoop();
@@ -319,6 +334,7 @@ std::wstring InputBox(const std::wstring& szCaption, const std::wstring& szPromp
 BOOL InfoBox(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szText, HWND hWnd) {
 	infobox = true;
 	passwordbox = false;
+	manylinesbox = false;
 	if (!InputBoxCreateWindow(szCaption, szPrompt, szText, hWnd))
 		return FALSE;
 	InputBoxMessageLoop();

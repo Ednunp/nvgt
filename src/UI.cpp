@@ -202,15 +202,17 @@ void next_keyboard_layout() {
 	ActivateKeyboardLayout((HKL)HKL_NEXT, 0);
 	#endif
 }
-// Altered for SpaceBlaster's copy (Ednunp/nvgt): flags is read, for INPUT_BOX_PASSWORD (a password box, dep/InputBox.cpp).
+// Altered for SpaceBlaster's copy (Ednunp/nvgt): flags is read, for INPUT_BOX_PASSWORD (a password box, dep/InputBox.cpp), and
+// INPUT_BOX_MULTILINE (a box of many lines: Enter starts a new line, Tab goes on to OK).
 #define INPUT_BOX_PASSWORD 0x10000
+#define INPUT_BOX_MULTILINE 0x20000
 std::string input_box(const std::string& title, const std::string& text, const std::string& default_value, uint64_t flags) {
 	#ifdef _WIN32
 	std::wstring titleU, textU, defaultU;
 	Poco::UnicodeConverter::convert(title, titleU);
 	Poco::UnicodeConverter::convert(text, textU);
 	Poco::UnicodeConverter::convert(default_value, defaultU);
-	std::wstring r = InputBox(titleU, textU, defaultU, NULL, (flags & INPUT_BOX_PASSWORD) != 0);
+	std::wstring r = InputBox(titleU, textU, defaultU, NULL, (flags & INPUT_BOX_PASSWORD) != 0, (flags & INPUT_BOX_MULTILINE) != 0);
 	if (r == L"\xff") {
 		g_LastError = -12;
 		return "";
@@ -704,6 +706,7 @@ void RegisterUI(asIScriptEngine* engine) {
 	engine->RegisterEnumValue(_O("message_box_flags"), _O("MESSAGE_BOX_BUTTONS_LEFT_TO_RIGHT"), SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT);
 	engine->RegisterEnumValue(_O("message_box_flags"), _O("MESSAGE_BOX_BUTTONS_RIGHT_TO_LEFT"), SDL_MESSAGEBOX_BUTTONS_RIGHT_TO_LEFT);
 	engine->RegisterEnumValue(_O("message_box_flags"), _O("INPUT_BOX_PASSWORD"), INPUT_BOX_PASSWORD);
+	engine->RegisterEnumValue(_O("message_box_flags"), _O("INPUT_BOX_MULTILINE"), INPUT_BOX_MULTILINE);
 	engine->RegisterEnum("sdl_hint_priority");
 	engine->RegisterEnumValue("sdl_hint_priority", "SDL_HINT_DEFAULT", SDL_HINT_DEFAULT);
 	engine->RegisterEnumValue("sdl_hint_priority", "SDL_HINT_NORMAL", SDL_HINT_NORMAL);
