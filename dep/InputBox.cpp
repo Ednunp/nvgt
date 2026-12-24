@@ -44,6 +44,13 @@ bool passwordbox = false;
 HWND m_hWndShow = NULL;
 // Where the focus was as the box last lost it, to put back when it comes to the front again (SpaceBlaster's copy).
 HWND m_hWndLastFocus = NULL;
+// Altered for SpaceBlaster's copy (Ednunp/nvgt): an info box with a button of the game's own at the top, first in the
+// Tab order and where the focus starts. Enter or Space on it shuts the box and says so (InfoBoxChoice gives 2); Enter
+// anywhere else shuts it as ever.
+std::wstring topbuttonlabel;
+HWND m_hWndTop = NULL;
+bool toppressed = false;
+#define TOP_BUTTON_SHIFT (m_hWndTop || (infobox && !topbuttonlabel.empty()) ? BUTTON_HEIGHT + 15 : 0)
 #define PASSWORD_CHAR L'*'
 static HBRUSH hbrBkgnd = NULL;
 
@@ -102,8 +109,17 @@ LRESULT CALLBACK InputBoxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM 
 			lfont.lfPitchAndFamily = DEFAULT_PITCH;
 			m_hFont = CreateFontIndirect(&lfont);
 			m_hInst = GetModuleHandle(NULL);
+			// SpaceBlaster's copy: the game's own button, made first so that it is first in the Tab order.
+			if (infobox && !topbuttonlabel.empty()) {
+				m_hWndTop = CreateWindowEx(WS_EX_STATICEDGE, PUSH_BUTTON, topbuttonlabel.c_str(), WS_VISIBLE | WS_CHILD | WS_TABSTOP, 5, TOP_EDGE, BUTTON_WIDTH + 160, BUTTON_HEIGHT, hWnd, NULL, m_hInst, NULL);
+				if (m_hWndTop == NULL) {
+					REPORTERROR;
+					return NULL;
+				}
+				SetFontToControl(m_hWndTop);
+			}
 			// The SG_InputBox Caption Static text
-			m_hWndPrompt = CreateWindowEx(WS_EX_STATICEDGE, _T("static"), _T(""), WS_VISIBLE | WS_CHILD, 5, TOP_EDGE, INPUTBOX_WIDTH - BUTTON_WIDTH - 50, BUTTON_HEIGHT * 2 + TOP_EDGE, hWnd, NULL, m_hInst, NULL);
+			m_hWndPrompt = CreateWindowEx(WS_EX_STATICEDGE, _T("static"), _T(""), WS_VISIBLE | WS_CHILD, 5, TOP_EDGE + TOP_BUTTON_SHIFT, INPUTBOX_WIDTH - BUTTON_WIDTH - 50, BUTTON_HEIGHT * 2 + TOP_EDGE, hWnd, NULL, m_hInst, NULL);
 			if (m_hWndPrompt == NULL) {
 				REPORTERROR;
 				return NULL;
@@ -111,7 +127,7 @@ LRESULT CALLBACK InputBoxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM 
 			// setting font
 			SetFontToControl(m_hWndPrompt);
 			// The TextEdit Control - For the text to be input
-			m_hWndEdit = CreateWindowEx(WS_EX_STATICEDGE, L"edit", _T(""), WS_VISIBLE | WS_CHILD | WS_TABSTOP | (infobox ? WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE : manylinesbox ? WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE | ES_AUTOVSCROLL : ES_AUTOHSCROLL) | (passwordbox ? ES_PASSWORD : 0), 5, TOP_EDGE + BUTTON_HEIGHT * 2 + 30, INPUTBOX_WIDTH - 30, TEXTEDIT_HEIGHT, hWnd, NULL, m_hInst, NULL);
+			m_hWndEdit = CreateWindowEx(WS_EX_STATICEDGE, L"edit", _T(""), WS_VISIBLE | WS_CHILD | WS_TABSTOP | (infobox ? WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE : manylinesbox ? WS_VSCROLL | ES_WANTRETURN | ES_MULTILINE | ES_AUTOVSCROLL : ES_AUTOHSCROLL) | (passwordbox ? ES_PASSWORD : 0), 5, TOP_EDGE + BUTTON_HEIGHT * 2 + 30 + TOP_BUTTON_SHIFT, INPUTBOX_WIDTH - 30, TEXTEDIT_HEIGHT, hWnd, NULL, m_hInst, NULL);
 			if (m_hWndEdit == NULL) {
 				REPORTERROR;
 				return NULL;
@@ -139,14 +155,14 @@ LRESULT CALLBACK InputBoxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM 
 				SetFontToControl(m_hWndOK);
 			}
 			// The Cancel button
-			m_hWndCancel = CreateWindowEx(WS_EX_STATICEDGE, PUSH_BUTTON, infobox ? _T("Close") : _T("Cancel"), WS_VISIBLE | WS_CHILD | WS_TABSTOP, INPUTBOX_WIDTH - BUTTON_WIDTH - 30, TOP_EDGE + BUTTON_HEIGHT + 15, BUTTON_WIDTH, BUTTON_HEIGHT, hWnd, NULL, m_hInst, NULL);
+			m_hWndCancel = CreateWindowEx(WS_EX_STATICEDGE, PUSH_BUTTON, infobox ? _T("Close") : _T("Cancel"), WS_VISIBLE | WS_CHILD | WS_TABSTOP, INPUTBOX_WIDTH - BUTTON_WIDTH - 30, TOP_EDGE + BUTTON_HEIGHT + 15 + TOP_BUTTON_SHIFT, BUTTON_WIDTH, BUTTON_HEIGHT, hWnd, NULL, m_hInst, NULL);
 			if (m_hWndCancel == NULL) {
 				REPORTERROR;
 				return NULL;
 			}
 			// setting font
 			SetFontToControl(m_hWndCancel);
-			SetFocus(m_hWndEdit);
+			SetFocus(m_hWndTop ? m_hWndTop : m_hWndEdit);
 			break;
 		// SpaceBlaster's copy: coming back to the box from another program puts the focus back where it was - the field,
 		// to begin with - as a real dialog does. DefWindowProc gave it to the box's own window instead, so typing and
@@ -156,7 +172,7 @@ LRESULT CALLBACK InputBoxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM 
 				HWND f = GetFocus();
 				if (f && IsChild(hWnd, f)) m_hWndLastFocus = f;
 			} else if (!HIWORD(wParam)) {
-				HWND to = m_hWndLastFocus && IsWindow(m_hWndLastFocus) && IsChild(hWnd, m_hWndLastFocus) ? m_hWndLastFocus : m_hWndEdit;
+				HWND to = m_hWndLastFocus && IsWindow(m_hWndLastFocus) && IsChild(hWnd, m_hWndLastFocus) ? m_hWndLastFocus : m_hWndTop ? m_hWndTop : m_hWndEdit;
 				if (to) SetFocus(to);
 			}
 			return 0;
@@ -179,6 +195,10 @@ LRESULT CALLBACK InputBoxWndProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM 
 						PostMessage(m_hWndInputBox, WM_KEYDOWN, VK_RETURN, 0);
 					if ((HWND)lParam == m_hWndCancel)
 						PostMessage(m_hWndInputBox, WM_KEYDOWN, VK_ESCAPE, 0);
+					if (m_hWndTop && (HWND)lParam == m_hWndTop) {
+						toppressed = true;
+						DestroyWindow(m_hWndInputBox);
+					}
 					if (m_hWndShow && (HWND)lParam == m_hWndShow) {
 						bool shown = SendMessage(m_hWndShow, BM_GETCHECK, 0, 0) == BST_CHECKED;
 						SendMessage(m_hWndEdit, EM_SETPASSWORDCHAR, shown ? 0 : PASSWORD_CHAR, 0);
@@ -203,6 +223,8 @@ void InputBoxReset() {
 	m_hWndPrompt = NULL;
 	m_hWndShow = NULL;
 	m_hWndLastFocus = NULL;
+	m_hWndTop = NULL;
+	toppressed = false;
 	hbrBkgnd = NULL;
 }
 HWND InputBoxCreateWindow(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szText, HWND hWnd) {
@@ -231,7 +253,7 @@ HWND InputBoxCreateWindow(const std::wstring& szCaption, const std::wstring& szP
 	}
 	m_hWndParent = hWnd;
 	/*WS_EX_TOOLWINDOW*/
-	m_hWndInputBox = CreateWindowEx(WS_EX_DLGMODALFRAME, CLASSNAME, szCaption.c_str(), WS_OVERLAPPEDWINDOW | WS_CAPTION, (r.right - INPUTBOX_WIDTH) / 2, (r.bottom - INPUTBOX_HEIGHT) / 2, INPUTBOX_WIDTH, INPUTBOX_HEIGHT + (passwordbox ? BUTTON_HEIGHT + 20 : 0), m_hWndParent, NULL, NULL, NULL);
+	m_hWndInputBox = CreateWindowEx(WS_EX_DLGMODALFRAME, CLASSNAME, szCaption.c_str(), WS_OVERLAPPEDWINDOW | WS_CAPTION, (r.right - INPUTBOX_WIDTH) / 2, (r.bottom - INPUTBOX_HEIGHT) / 2, INPUTBOX_WIDTH, INPUTBOX_HEIGHT + (passwordbox ? BUTTON_HEIGHT + 20 : 0) + TOP_BUTTON_SHIFT, m_hWndParent, NULL, NULL, NULL);
 	if (m_hWndInputBox == NULL) {
 		REPORTERROR;
 		return NULL;
@@ -252,7 +274,7 @@ HWND InputBoxCreateWindow(const std::wstring& szCaption, const std::wstring& szP
 		SendMessage(m_hWndEdit, EM_SETREADONLY, TRUE, 0);
 		SendMessage(m_hWndEdit, EM_SETSEL, 0, 0);
 	}
-	SetFocus(m_hWndEdit);
+	SetFocus(m_hWndTop ? m_hWndTop : m_hWndEdit);
 	EnableWindow(m_hWndParent, FALSE);
 	ShowWindow(m_hWndInputBox, SW_SHOW);
 	UpdateWindow(m_hWndInputBox);
@@ -265,6 +287,12 @@ std::wstring InputBoxMessageLoop() {
 		if (!IsWindow(m_hWndInputBox)) break;
 		if (!GetMessage(&msg, NULL, 0, 0)) break;
 		if (msg.message == WM_KEYDOWN) {
+			// SpaceBlaster's copy: Enter on the game's own button is that button.
+			if (msg.wParam == VK_RETURN && m_hWndTop && GetFocus() == m_hWndTop) {
+				toppressed = true;
+				DestroyWindow(m_hWndInputBox);
+				continue;
+			}
 			if (msg.wParam == VK_RETURN && m_hWndShow && GetFocus() == m_hWndShow) {
 				SendMessage(m_hWndShow, BM_CLICK, 0, 0);
 				continue;
@@ -332,6 +360,7 @@ std::wstring InputBox(const std::wstring& szCaption, const std::wstring& szPromp
 	return result;
 }
 BOOL InfoBox(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szText, HWND hWnd) {
+	topbuttonlabel.clear();
 	infobox = true;
 	passwordbox = false;
 	manylinesbox = false;
@@ -339,4 +368,19 @@ BOOL InfoBox(const std::wstring& szCaption, const std::wstring& szPrompt, const 
 		return FALSE;
 	InputBoxMessageLoop();
 	return TRUE;
+}
+// SpaceBlaster's copy: the info box with the game's own button at the top. 2 when that button shut it, 1 when it was shut
+// any other way, 0 when it couldn't be made.
+int InfoBoxChoice(const std::wstring& szCaption, const std::wstring& szPrompt, const std::wstring& szText, const std::wstring& szButton, HWND hWnd) {
+	infobox = true;
+	passwordbox = false;
+	manylinesbox = false;
+	topbuttonlabel = szButton;
+	if (!InputBoxCreateWindow(szCaption, szPrompt, szText, hWnd)) {
+		topbuttonlabel.clear();
+		return 0;
+	}
+	InputBoxMessageLoop();
+	topbuttonlabel.clear();
+	return toppressed ? 2 : 1;
 }

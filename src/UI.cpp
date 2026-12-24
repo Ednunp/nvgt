@@ -235,6 +235,20 @@ std::string input_box(const std::string& title, const std::string& text, const s
 	return "";
 	#endif
 }
+// SpaceBlaster's copy (Ednunp/nvgt): the info box with a button of the game's own at the top, where the focus starts. 2 when
+// that button shut it, 1 when it was shut any other way, 0 when it couldn't be made. Elsewhere than Windows, the plain box.
+int info_box_choice(const std::string& title, const std::string& text, const std::string& value, const std::string& button) {
+	#ifdef _WIN32
+	std::wstring titleU, textU, valueU, buttonU;
+	Poco::UnicodeConverter::convert(title, titleU);
+	Poco::UnicodeConverter::convert(text, textU);
+	Poco::UnicodeConverter::convert(value, valueU);
+	Poco::UnicodeConverter::convert(button, buttonU);
+	return InfoBoxChoice(titleU, textU, valueU, buttonU);
+	#else
+	return info_box(title, text, value) ? 1 : 0;
+	#endif
+}
 bool info_box(const std::string& title, const std::string& text, const std::string& value) {
 	#ifdef _WIN32
 	std::wstring titleU, textU, valueU;
@@ -735,6 +749,7 @@ void RegisterUI(asIScriptEngine* engine) {
 	engine->SetDefaultAccessMask(NVGT_SUBSYSTEM_UI);
 	engine->RegisterGlobalFunction(_O("string input_box(const string& in title, const string& in caption, const string& in default_value = '', uint64 flags = 0)"), asFUNCTION(input_box), asCALL_CDECL);
 	engine->RegisterGlobalFunction(_O("bool info_box(const string& in title, const string& in caption, const string& in text, uint64 flags = 0)"), asFUNCTION(info_box), asCALL_CDECL);
+	engine->RegisterGlobalFunction(_O("int info_box_choice(const string& in title, const string& in caption, const string& in text, const string& in button)"), asFUNCTION(info_box_choice), asCALL_CDECL);
 	engine->RegisterGlobalFunction(_O("void next_keyboard_layout()"), asFUNCTION(next_keyboard_layout), asCALL_CDECL);
 	engine->RegisterGlobalFunction("bool set_application_name(const string& in name)", asFUNCTION(set_application_name), asCALL_CDECL);
 	engine->RegisterEnum("window_flash_operation");
